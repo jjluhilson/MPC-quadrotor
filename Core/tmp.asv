@@ -1,0 +1,51 @@
+X =    [   0.1
+    0.61
+    -0.4
+    4.6032
+   -4.9943
+   36.4882
+   -1.4335
+    0.8890
+    3.9690
+  385.6778
+   89.1964
+ -151.5963];
+
+
+ellipse.a  = 0.01;
+ellipse.b  = 0.5;
+ellipse.h  = -0.35;
+ellipse.xc = 0.1;
+ellipse.yc = 0.1;
+
+
+inEllipse(X(1,1), X(2,1), X(3,1), ellipse.a, ellipse.b, ellipse.xc, ellipse.yc, ellipse.h, 0);
+
+function ellipseConstraints = inEllipse(X, Y, Z, a, b, xc, yc, h, error_margin)
+    ellipseConstraints = 1 - ((X - xc)/a).^2 - ((Y - yc)/b).^2 + error_margin
+    % not using height as can assume need to stay out for entirety of
+    % rectangular constraint height
+    heightConstraints = Z - h
+
+    % k = 10;
+    % ellipseConstraints = log(exp(k * ellipseConstraints) + exp(k * heightConstraints)) / k;
+    ellipseConstraints = ellipseConstraints * heightConstraints * sign(max(ellipseConstraints, heightConstraints))
+
+
+    k=10;
+
+    % positiveEllipse = max(0, ellipseConstraints);
+    % positiveHeight = max(0, heightConstraints);
+    % 
+    % % Smooth maximum of the positive parts
+    % combinedConstraint = (log(exp(k * positiveEllipse) + exp(k * positiveHeight)) - log(2)) / k
+
+     % Negated constraints
+    % negatedEllipse = -ellipseConstraints;
+    % negatedHeight = -heightConstraints;
+    % 
+    % % Smooth minimum of the negated constraints
+    % combinedConstraint = -log(exp(-k * negatedEllipse) + exp(-k * negatedHeight)) / k
+
+    % might be able to use a min(x,0) operation to perform a logical OR
+end
