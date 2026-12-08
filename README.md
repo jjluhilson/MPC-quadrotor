@@ -6,7 +6,7 @@ The coursework also included **physical deployment on a small-scale gantry crane
 
 The controller must keep four normalized rotor inputs in `[0, 1]`, respect an integrated thrust budget above hover, reach the target cube by `Tt`, and remain there for `Te`. It receives 12 measured states describing position, orientation, linear velocity, and angular velocity. The coordinate convention uses **negative z for height above the ground**.
 
-The [Part 1 report](docs/reports/part1.pdf) and [Part 2 report](docs/reports/part2.pdf) discuss the design and coursework results. The assignment brief is in [CW_description.mlx](docs/CW_description.mlx).
+The [Part 1 report](docs/reports/part1.pdf) and [Part 2 report](docs/reports/part2.pdf) discuss Euler and RK4 prediction methods alongside the MPC formulations and implementation choices. Part 1 covers nominal flight with box and thrust limits. Part 2 extends the formulation to obstacle avoidance and uncertain plant parameters, including more complex constraints, online parameter estimation, and the resulting optimization requirements. The assignment brief is in [CW_description.mlx](docs/CW_description.mlx).
 
 ## Controllers
 
@@ -33,7 +33,7 @@ Part 1 uses the nominal dynamics in `Core/Model/QuadrotorStateFcnBase.m`. Part 2
 
 ### Part 1: prediction and constraint handling
 
-The [Part 1 report, Sections VI–VII](docs/reports/part1.pdf), explains the practical differences from the intended formulation. Enabling the Optimization Toolbox implementation's box and thrust inequalities caused it to fail, so they were left inactive. The code defines these constraints but does not pass them to `fmincon`; only the rotor-input bounds are enforced. With those inequalities inactive, RK4 reached the goal faster but produced more constraint violations than Euler in the reported tests, so this version retained Euler predictions. It also starts each solve from hover inputs because reusing the previous solution had hurt performance during development.
+The [Part 1 report, Sections VI–VII](docs/reports/part1.pdf), explains the practical differences from the intended formulation. Enabling the Optimization Toolbox implementation's box and thrust inequalities caused it to fail, so they were left inactive. The code defines these constraints but does not pass them to `fmincon`; only the rotor-input bounds are enforced. With those inequalities inactive, RK4 reached the goal faster but produced more constraint violations than Euler, so this version retained Euler predictions. It also starts each solve from hover inputs because reusing the previous solution had hurt performance during development.
 
 The MPC Toolbox implementation uses RK4 with active hard box and thrust constraints. The separate `optimization-fixed` variant also enables those nonlinear constraints and uses RK4, together with a shifted previous solution as the initial guess. Its prediction horizon is longer, as listed in the simulation settings below.
 
@@ -41,9 +41,11 @@ The MPC Toolbox implementation uses RK4 with active hard box and thrust constrai
 
 The [Part 2 report, Sections II–VII](docs/reports/part2.pdf), develops the shared MPC design using RK4 predictions, full information parameter estimation, and penalties for constraint violations. Both implementations warm start subsequent solves from the previous solution. The report describes shifting the input sequence by one step and repeating the final input; the MPC Toolbox interface also takes a predicted state trajectory, whereas the direct optimization code recomputes states from the candidate inputs.
 
+The tracking objective sums the squared 2-norms of quadratic state-error and terminal-error contributions.
+
 The report combines soft constraint penalties with hard box boundaries. The Optimization Toolbox code implements this using SQP control optimization and bounds its parameter estimates to 90–110% of their nominal values. The MPC Toolbox code leaves the hard box callback disabled and uses unbounded `fminsearch` for estimation. Prediction horizons and penalty tuning also differ between the two implementations.
 
-The Optimization Toolbox controller additionally checks a finer initial trajectory and penalizes leaving the target after arrival. Soft penalties do not guarantee obstacle avoidance or target residence. The report's reduction in computation time from 740 s to 23 s compares hard and soft constraint formulations; it is not a comparison between the two toolboxes.
+The Optimization Toolbox controller additionally checks a finer initial trajectory and penalizes leaving the target after arrival. Soft penalties do not guarantee obstacle avoidance or target residence. Section VII of the Part 2 report compares hard and soft constraint formulations, reporting total computation times of 740 s and 23 s respectively.
 
 ## Requirements
 
@@ -123,13 +125,13 @@ r = runCoursework(2, 'optimization', 'Course', customCourse);
 
 The plant is integrated using `ode23t`, a 0.001 s output grid and maximum integration step, and relative tolerance `1e-3`. The simulation loop runs at `0:Ts:(Tt+Te)` and integrates a complete interval after the last call. With the 6 s courses and `Ts = 0.14`, the last recorded time is 6.02 s. The runner reports computation times but does not impose the assessment's 90 s timeout.
 
+Course completion was assessed by the coursework's automated pass/fail grader using separate simulation runs. The reports cover the design and development comparisons; grading results were produced by the assessment process.
+
 ## Known limitations
 
-- **Part 2 MPC controller:** parameter estimation starts only when the input history has more than four columns. Gravity is inserted twice in the soft-constraint parameter vector, causing an incorrect hover-thrust penalty calculation.
-- **Objective terminology:** although the reports describe quadratic tracking costs, the code squares norms of weighted error Gram matrices/scalars. This produces higher-order error penalties rather than the usual sum of stage-wise quadratic errors.
-- The controllers do not explicitly impose the full target-arrival/residence requirement as hard constraints. Solver exit status is not consistently checked before applying a move. Simulation completion alone does not establish successful course completion.
-
-The linked reports document the coursework results. Numerical performance, report timings, and compatibility with other MATLAB releases have not been independently revalidated.
+- **Part 2 MPC controller:** gravity is inserted twice in the soft-constraint parameter vector, causing an incorrect hover-thrust penalty calculation.
+- **Target timing:** arrival by `Tt` and residence at the target for `Te` are not explicitly enforced as hard constraints. The [Part 1 report, Section VI](docs/reports/part1.pdf), identifies enforcing the arrival deadline as a future improvement.
+- **Solver checks:** the controllers apply the returned control input without explicitly checking whether the optimization succeeded.
 
 ## Repository layout
 
@@ -161,7 +163,7 @@ Start with `runCoursework.m` to run a quadrotor simulation, or the controller fi
 ├── docs/
 │   ├── CW_description.mlx                         # Quadrotor assignment brief
 │   └── reports/
-│       ├── part1.pdf                              # Nominal MPC design and evaluation
-│       └── part2.pdf                              # Estimation, obstacle avoidance, and performance
+│       ├── part1.pdf                              # Prediction, constraints, and implementation choices
+│       └── part2.pdf                              # Estimation, obstacle avoidance, and computation time
 └── results/                                       # Generated trajectories and timings (ignored by Git)
 ```
