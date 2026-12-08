@@ -14,7 +14,6 @@ load('CraneParameters.mat');
 Ts=1/10;
 Tf=1.5; % duration of prediction horizon in seconds
 N=ceil(Tf/Ts); % ceiling to ensure horizon length N is an integer
-runSimscape = false; % Set true after filling the model's controller block.
 
 %% Load the dynamics matrices using a solution from last assignment
 [A,B,C,~] = genCraneODE(m,M,MR,r,g,Tx,Ty,Vm,Ts);
@@ -71,7 +70,6 @@ MatlabSimulation
 GantryResponsePlot(t,allU,x,ul,uh,cl,ch,[1 3 5 7],xTarget,'Linear simulation');
 
 %% Run the Simulink simulation for your controller
-if runSimscape
 % Note that in order to test your controller you have to navigate to
 % SimscapeCrane_MPChard/MPC to copy and paste your controller code inside the
 % Matlab Function block
@@ -82,4 +80,3 @@ responseRHC.output=GantryCraneOutput;
 responseRHC.input=GantryCraneInput;
 %% visualise the performance:
 GantryResponsePlot(responseRHC.output.time,responseRHC.input.signals.values,responseRHC.output.signals.values,ul,uh,cl,ch,[1 3 5 7],xTarget,'Nonlinear simulation');
-end
