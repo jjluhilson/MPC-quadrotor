@@ -1,0 +1,19 @@
+# Isolated controller functions and simulation results created by runCoursework.
+/results/
+
+# MATLAB editor/session files. Required model MAT and P files remain tracked.
+*.asv
+*.m~
+*.autosave
+matlab_crash_dump.*
+java.log.*
+
+# Generated Simulink/Simscape caches and model backups.
+slprj/
+*.slxc
+*.slx.autosave
+*.slx.bak
+
+# Local operating-system files.
+.DS_Store
+Thumbs.db
