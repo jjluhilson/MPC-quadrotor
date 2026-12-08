@@ -50,15 +50,15 @@ The Optimization Toolbox controller additionally checks a finer initial trajecto
 ## Requirements
 
 - MATLAB; the numerical model functions were generated with R2024b.
-- Optimization Toolbox for the `optimization` and `optimization-fixed` approaches.
-- Model Predictive Control Toolbox and Control System Toolbox for the `mpc` approaches. Their default nonlinear solver also requires Optimization Toolbox. See the [MathWorks product requirements](https://www.mathworks.com/support/requirements/model-predictive-control-toolbox.html).
+- Optimization Toolbox for all controllers.
+- Model Predictive Control Toolbox and Control System Toolbox for the `mpc` controllers ([MathWorks requirements](https://www.mathworks.com/support/requirements/model-predictive-control-toolbox.html)).
 - The included `Core/Model/UAV_nl_model.p`, `UAV_NominalParameters.mat`, and `Core/HelperFunctions/analyzeCourse.p` for the supplied nonlinear plant and coursework analysis.
 
-Simulink is not used by the quadrotor simulation workflow. Symbolic Math Toolbox is only needed to rerun the optional dynamics derivation, not to evaluate the already generated numerical functions. The physical crane task and controller mathematics are described in [crane/README.md](crane/README.md).
+Symbolic Math Toolbox is only needed to rerun the optional dynamics derivation. The quadrotor simulations do not require Simulink. The physical crane task and controller mathematics are described in [crane/README.md](crane/README.md).
 
 ## Run the quadrotor simulations
 
-Open this repository as MATLAB's current folder. Add only the root if calling from elsewhere; the runner manages its own paths. Avoid `addpath(genpath(...))`, which can expose competing controller and helper functions.
+Open this repository as MATLAB's current folder and choose a controller to run:
 
 ```matlab
 % Part 1: flight inside a box.
@@ -71,30 +71,24 @@ p2mpc = runCoursework(2, 'mpc');
 p2opt = runCoursework(2, 'optimization');
 ```
 
-Each call creates a unique directory under `results/partN-approach/` containing:
+Each run displays trajectory and constraint plots, prints an assessment summary, and returns a results struct. It also saves `results.mat` in a new folder under `results/`. Saved data includes the course, controller settings, trajectories, rotor inputs, and computation times.
 
-- `controller_source.m`: a snapshot of the selected combined source.
-- `functions/`: the individual functions produced by `extractFunctions`.
-- `results.mat`: a `results` struct with the course, controller settings, actual plant parameters, MATLAB/toolbox versions, time, states, requested and saturated inputs, setup/controller computation times, and analysis text.
+### Inspect the results
 
-The coursework analysis helper prints the assessment summary and displays trajectory/constraint plots. Raw trajectories are saved before analysis, so they remain available if the protected analysis helper fails. Existing run directories are not overwritten. The runner clears extracted persistent controller state and restores the caller's working directory, MATLAB path, and random-number-generator state when it finishes or errors.
+For example, after running the Part 2 Optimization Toolbox controller: # TODO: necessary?
 
 ```matlab
-% Suppress analysis plots; optimization solvers may still print diagnostics.
-r = runCoursework(2, 'optimization', 'ShowPlots', false);
-
-% Inspect or reload the output.
-r.summary
-sum(r.compTime.MPC) + r.compTime.setup
-position = r.states(:,1:3);    % Position [x y z]
-saved = load(fullfile(r.outputDirectory, 'results.mat'));
+p2opt.summary
+position = p2opt.states(:,1:3);    % Position [x y z] in metres
+totalControllerTime = p2opt.compTime.setup + sum(p2opt.compTime.MPC); % Seconds
+saved = load(fullfile(p2opt.outputDirectory, 'results.mat'));
 ```
 
-The controller state is `[x y z phi theta psi vx vy vz p q r]`, stored in `r.states(:,1:12)`. `time` and `states` include the initial sample. `inputs` and `appliedInputs` have one fewer row and describe the input applied over each interval ending at `time(2:end)`. Controller computation times have one entry per controller call.
+The first 12 columns of `states` contain `[x y z phi theta psi vx vy vz p q r]`, with one row per entry in `time`.
 
-### Course and simulation settings
+### Default courses and settings
 
-The development courses in [Core/defaultCourse.m](Core/defaultCourse.m) use the following geometry and settings:
+Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Sampling times and prediction horizons are set in the controller files.
 
 | Setting | Part 1 | Part 2 |
 | --- | --- | --- |
@@ -106,26 +100,27 @@ The development courses in [Core/defaultCourse.m](Core/defaultCourse.m) use the 
 | Target tolerance `eps_t` | 0.02 m | 0.02 m |
 | Thrust budget `ThetaMax` | 0.15 | 0.2 |
 | Controller sampling time | 0.14 s | 0.14 s |
-| Prediction horizon | 10 (MPC Toolbox / Euler); 20 (constrained RK4) | 7 (MPC Toolbox); 15 (Optimization Toolbox) |
+| MPC Toolbox horizon (steps) | 10 | 7 |
+| Optimization Toolbox horizon (steps) | 10 (Euler); 20 (RK4) | 15 |
 
-By default, the runner uses **nominal plant parameters for Part 1** and deterministic perturbations for Part 2. The course generator uses `rng(15012)` and `(rand()-0.5)*0.1+1`, giving factors within **±5%**, although the assignment allows ±10%. The controller receives nominal parameters; only the simulated plant receives the perturbations.
+Part 1 uses nominal plant parameters. Part 2 applies repeatable plant parameter perturbations within **±5%**, while the controllers start with nominal values. The assignment permits ±10% uncertainty. # TODO: double check 5 or 10%
+
+### Optional settings
 
 ```matlab
-% Test Part 1 with plant parameter uncertainty.
-r = runCoursework(1, 'mpc', 'PerturbParameters', true);
+% Run without analysis plots.
+r = runCoursework(2, 'optimization', 'ShowPlots', false);
 
 % Run Part 2 with a nominal plant for comparison.
-r = runCoursework(2, 'optimization', 'PerturbParameters', false);
+nominalRun = runCoursework(2, 'optimization', 'PerturbParameters', false);
 
-% Test a Part 2 course with one obstacle.
-customCourse = r.course;
+% Modify the default Part 2 course to keep only its first obstacle.
+customCourse = p2opt.course;
 customCourse.shape.constraints.ellipses = customCourse.shape.constraints.ellipses(1);
-r = runCoursework(2, 'optimization', 'Course', customCourse);
+customRun = runCoursework(2, 'optimization', 'Course', customCourse);
 ```
 
-The plant is integrated using `ode23t`, a 0.001 s output grid and maximum integration step, and relative tolerance `1e-3`. The simulation loop runs at `0:Ts:(Tt+Te)` and integrates a complete interval after the last call. With the 6 s courses and `Ts = 0.14`, the last recorded time is 6.02 s. The runner reports computation times but does not impose the assessment's 90 s timeout.
-
-Course completion was assessed by the coursework's automated pass/fail grader using separate simulation runs. The reports cover the design and development comparisons; grading results were produced by the assessment process.
+Course completion was assessed separately by the coursework's automated pass/fail grader. The local runner records computation time without enforcing the assessment's 90-second limit.
 
 ## Known limitations
 
