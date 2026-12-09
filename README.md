@@ -73,19 +73,6 @@ p2opt = runCoursework(2, 'optimization');
 
 Each run displays trajectory and constraint plots, prints an assessment summary, and returns a results struct. It also saves `results.mat` in a new folder under `results/`. Saved data includes the course, controller settings, trajectories, rotor inputs, and computation times.
 
-### Inspect the results
-
-For example, after running the Part 2 Optimization Toolbox controller: # TODO: necessary?
-
-```matlab
-p2opt.summary
-position = p2opt.states(:,1:3);    % Position [x y z] in metres
-totalControllerTime = p2opt.compTime.setup + sum(p2opt.compTime.MPC); % Seconds
-saved = load(fullfile(p2opt.outputDirectory, 'results.mat'));
-```
-
-The first 12 columns of `states` contain `[x y z phi theta psi vx vy vz p q r]`, with one row per entry in `time`.
-
 ### Default courses and settings
 
 Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Sampling times and prediction horizons are set in the controller files.
@@ -103,7 +90,7 @@ Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Samp
 | MPC Toolbox horizon (steps) | 10 | 7 |
 | Optimization Toolbox horizon (steps) | 10 (Euler); 20 (RK4) | 15 |
 
-Part 1 uses nominal plant parameters. Part 2 applies repeatable plant parameter perturbations within **±5%**, while the controllers start with nominal values. The assignment permits ±10% uncertainty. # TODO: double check 5 or 10%
+Part 1 uses nominal plant parameters. Part 2 applies repeatable plant parameter perturbations within **±5%**, while the controllers start with nominal values. The assignment permits ±10% uncertainty.
 
 ### Part 2 ellipse sets
 
