@@ -10,6 +10,8 @@ function results = runCoursework(partNum, method, varargin)
 %     'ShowPlots'         - Display the coursework analysis plots (true).
 %     'PerturbParameters' - Apply the saved course's plant perturbations.
 %                           Defaults to false for Part 1, true for Part 2.
+%     'EllipseSet'        - Part 2 obstacles: 'default' (four), 'five', 'six',
+%                           'curved' (two), or 'snake' (four).
 %     'Course'            - Supply a course struct instead of defaultCourse.
 %
 %   Combined submission files are extracted into a fresh results directory.
@@ -33,9 +35,17 @@ function results = runCoursework(partNum, method, varargin)
     parser = inputParser;
     addParameter(parser, 'ShowPlots', true, @(x) islogical(x) && isscalar(x));
     addParameter(parser, 'PerturbParameters', partNum == 2, @(x) islogical(x) && isscalar(x));
+    addParameter(parser, 'EllipseSet', 'default', @(x) ischar(x) || (isstring(x) && isscalar(x)));
     addParameter(parser, 'Course', [], @(x) isempty(x) || (isstruct(x) && isscalar(x)));
     parse(parser, varargin{:});
     settings = parser.Results;
+    ellipseSet = validatestring(settings.EllipseSet, {'default', 'five', 'six', 'curved', 'snake'});
+    if partNum == 1 && ~strcmp(ellipseSet, 'default')
+        error('Coursework:UnsupportedEllipseSet', 'EllipseSet is available only for Part 2.');
+    end
+    if ~isempty(settings.Course) && ~strcmp(ellipseSet, 'default')
+        error('Coursework:ConflictingCourseOptions', 'Use either EllipseSet or Course to select the course.');
+    end
 
     if exist('fmincon', 'file') == 0
         error('Coursework:MissingToolbox', 'Optimization Toolbox is required.');
@@ -87,10 +97,11 @@ function results = runCoursework(partNum, method, varargin)
         'Coursework:ControllerPath', 'Another myMPController function is shadowing the selected controller.');
 
     if isempty(settings.Course)
-        [testCourse, courseFigure] = defaultCourse(0, partNum);
+        [testCourse, courseFigure] = defaultCourse(0, partNum, ellipseSet);
         close(courseFigure);
     else
         testCourse = settings.Course;
+        ellipseSet = 'custom';
     end
     nominal = load(fullfile(coreDirectory, 'Model', 'UAV_NominalParameters.mat'));
     parameterNames = {'IxxVal', 'IyyVal', 'IzzVal', 'kVal', ...
@@ -145,6 +156,7 @@ function results = runCoursework(partNum, method, varargin)
     compTime.MPC = controllerTimes;
     results.part = partNum;
     results.method = method;
+    results.ellipseSet = ellipseSet;
     results.controllerSource = sourceFile;
     results.outputDirectory = runDirectory;
     results.course = testCourse;

@@ -1,5 +1,16 @@
-function [ course, fig ] = defaultCourse( dis, coursenum )
+function [ course, fig ] = defaultCourse( dis, coursenum, ellipseSet )
 %DEFAULTCOURSE Generate the default course for the core coursework
+%   DEFAULTCOURSE(DIS, 2, ELLIPSESET) selects 'default' (four obstacles),
+%   'five', 'six', 'curved' (two obstacles), or 'snake' (four obstacles).
+%   Existing two-argument calls use the default set.
+
+if nargin < 3
+    ellipseSet = 'default';
+end
+ellipseSet = validatestring(ellipseSet, {'default', 'five', 'six', 'curved', 'snake'});
+if coursenum == 1 && ~strcmp(ellipseSet, 'default')
+    error('Coursework:UnsupportedEllipseSet', 'EllipseSet is available only for Part 2.');
+end
 
 if coursenum == 1
     % The course for the first part
@@ -106,76 +117,77 @@ elseif coursenum == 2
     ellipse.yc = 0.075;
     constraints.ellipses{4} = ellipse;
 
-    ellipse.a  = 0.005;
-    ellipse.b  = 0.005;
-    % ellipse.h  = -0.35;
-    ellipse.h  = -0.4;
-    ellipse.xc = 0.42;
-    ellipse.yc = 0.05;
-    constraints.ellipses{5} = ellipse;
-    % 
-    % 
-    % 
-    % ellipse.a  = 0.15;
-    % ellipse.b  = 0.15;
-    % ellipse.h  = -0.15;
-    % ellipse.xc = 0.25;
-    % ellipse.yc = 0.075;
-    % constraints.ellipses{6} = ellipse;
+    switch ellipseSet
+        case {'five', 'six'}
+            % Only the Optimization Toolbox implementation completes the
+            % five-obstacle course in the tested configuration.
+            ellipse.a  = 0.005;
+            ellipse.b  = 0.005;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.42;
+            ellipse.yc = 0.05;
+            constraints.ellipses{5} = ellipse;
 
+            if strcmp(ellipseSet, 'six')
+                % Optimization reaches the target but violates an ellipse
+                % constraint in this tested configuration.
+                ellipse.a  = 0.15;
+                ellipse.b  = 0.15;
+                ellipse.h  = -0.15;
+                ellipse.xc = 0.25;
+                ellipse.yc = 0.075;
+                constraints.ellipses{6} = ellipse;
+            end
 
+        case 'curved'
+            % Separate set: a narrow curved path completed by both toolboxes.
+            constraints.ellipses = {};
+            ellipse.a  = 0.15;
+            ellipse.b  = 0.14;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.25;
+            ellipse.yc = 0.3;
+            constraints.ellipses{1} = ellipse;
 
+            ellipse.a  = 0.15;
+            ellipse.b  = 0.14;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.25;
+            ellipse.yc = 0.019;
+            constraints.ellipses{2} = ellipse;
 
-    % ellipse.a  = 0.15;
-    % ellipse.b  = 0.14;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.25;
-    % ellipse.yc = 0.3;
-    % constraints.ellipses{1} = ellipse;
-    % 
-    % 
-    % ellipse.a  = 0.15;
-    % ellipse.b  = 0.14;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.25;
-    % ellipse.yc = 0.019;
-    % constraints.ellipses{2} = ellipse;
+        case 'snake'
+            % Separate set: Optimization completes without violations; MPC
+            % reaches the target but leaves the box and violates constraints.
+            constraints.ellipses = {};
+            ellipse.a  = 0.1;
+            ellipse.b  = 0.08;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.15;
+            ellipse.yc = 0.205;
+            constraints.ellipses{1} = ellipse;
 
+            ellipse.a  = 0.1;
+            ellipse.b  = 0.12;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.15;
+            ellipse.yc = 0;
+            constraints.ellipses{2} = ellipse;
 
+            ellipse.a  = 0.08;
+            ellipse.b  = 0.1;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.34;
+            ellipse.yc = 0.15;
+            constraints.ellipses{3} = ellipse;
 
-
-    % ellipse.a  = 0.1;
-    % ellipse.b  = 0.08;
-    % ellipse.h  = -0.2;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.15;
-    % ellipse.yc = 0.205;
-    % constraints.ellipses{1} = ellipse;
-    % 
-    % 
-    % ellipse.a  = 0.1;
-    % ellipse.b  = 0.12;
-    % ellipse.h  = -0.2;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.15;
-    % ellipse.yc = 0;
-    % constraints.ellipses{2} = ellipse;
-    % 
-    % ellipse.a  = 0.08;
-    % ellipse.b  = 0.1;
-    % ellipse.h  = -0.2;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.34;
-    % ellipse.yc = 0.15;
-    % constraints.ellipses{3} = ellipse;
-    % 
-    % ellipse.a  = 0.08;
-    % ellipse.b  = 0.09;
-    % ellipse.h  = -0.2;
-    % ellipse.h  = -0.4;
-    % ellipse.xc = 0.34;
-    % ellipse.yc = -0.05;
-    % constraints.ellipses{4} = ellipse;
+            ellipse.a  = 0.08;
+            ellipse.b  = 0.09;
+            ellipse.h  = -0.4;
+            ellipse.xc = 0.34;
+            ellipse.yc = -0.05;
+            constraints.ellipses{4} = ellipse;
+    end
 
     
     start  = [0.05, 0.05, -0.05];

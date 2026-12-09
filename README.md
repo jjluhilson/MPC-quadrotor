@@ -95,7 +95,7 @@ Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Samp
 | Start | `[0.05, 0.05, -0.1]` | `[0.05, 0.05, -0.05]` |
 | Target | `[0.5, 0.5, -0.7]` | `[0.45, 0.05, -0.30]` |
 | Box lower z boundary | `-0.8` | `-0.4` |
-| Elliptical cylinders | 0 | 5 |
+| Elliptical cylinders | 0 | 4 |
 | `Tt` / `Te` | 3.3 s / 2.7 s | 5 s / 1 s |
 | Target tolerance `eps_t` | 0.02 m | 0.02 m |
 | Thrust budget `ThetaMax` | 0.15 | 0.2 |
@@ -105,6 +105,23 @@ Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Samp
 
 Part 1 uses nominal plant parameters. Part 2 applies repeatable plant parameter perturbations within **±5%**, while the controllers start with nominal values. The assignment permits ±10% uncertainty. # TODO: double check 5 or 10%
 
+### Part 2 ellipse sets
+
+Select an obstacle set with `EllipseSet` when starting a run. The box, start and target points, timing, and parameter perturbations stay the same across sets. The observed outcomes from testing were:
+
+| `EllipseSet` | Obstacles | Observed behaviour |
+| --- | --- | --- |
+| `default` | 4 | Both implementations complete the course. |
+| `five` | 5 | Optimization Toolbox completes the course; MPC Toolbox fails. |
+| `six` | 6 | Optimization Toolbox reaches the target but violates an elliptical constraint. |
+| `curved` | 2 | Both implementations complete a narrow curved path. |
+| `snake` | 4 | Optimization Toolbox completes without violations. MPC Toolbox reaches the target but leaves the box, violating multiple constraints. |
+
+```matlab
+curvedRun = runCoursework(2, 'mpc', 'EllipseSet', 'curved');
+snakeRun = runCoursework(2, 'optimization', 'EllipseSet', 'snake');
+```
+
 ### Optional settings
 
 ```matlab
@@ -113,12 +130,9 @@ r = runCoursework(2, 'optimization', 'ShowPlots', false);
 
 % Run Part 2 with a nominal plant for comparison.
 nominalRun = runCoursework(2, 'optimization', 'PerturbParameters', false);
-
-% Modify the default Part 2 course to keep only its first obstacle.
-customCourse = p2opt.course;
-customCourse.shape.constraints.ellipses = customCourse.shape.constraints.ellipses(1);
-customRun = runCoursework(2, 'optimization', 'Course', customCourse);
 ```
+
+The `Course` option accepts a custom course struct instead of a named ellipse set.
 
 Course completion was assessed separately by the coursework's automated pass/fail grader. The local runner records computation time without enforcing the assessment's 90-second limit.
 
