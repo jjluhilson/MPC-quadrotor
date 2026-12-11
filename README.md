@@ -8,6 +8,27 @@ The controller must keep four normalized rotor inputs in `[0, 1]`, respect an in
 
 The [Part 1 report](docs/reports/part1.pdf) and [Part 2 report](docs/reports/part2.pdf) discuss Euler and RK4 prediction methods alongside the MPC formulations and implementation choices. Part 1 covers nominal flight with box and thrust limits. Part 2 extends the formulation to obstacle avoidance and uncertain plant parameters. The assignment brief is in [CW_description](docs/CW_description.pdf).
 
+## Example deployment
+
+Completed trajectory computed by the optimisation toolbox approach. Completes the five-obstacle course (`EllipseSet` set to `five`), with **0 constraint violations**.
+
+**Course trajectory**
+
+| Top-down view | Side view |
+| :---: | :---: |
+| [![Top-down view of the quadrotor trajectory between the elliptical obstacles](docs/images/part2-optimization-trajectory-top-down.png)](docs/images/part2-optimization-trajectory-top-down.png) | [![Side view showing the quadrotor trajectory and its change in height](docs/images/part2-optimization-trajectory-side-on.png)](docs/images/part2-optimization-trajectory-side-on.png) |
+
+White lines mark the rectangular flight region; red volumes are the elliptical keep-out regions; the blue dotted line is the quadrotor trajectory. The top-down view shows the route between obstacles, while the side view shows the change in height.
+
+<details>
+<summary>Full system response and controller outputs</summary>
+
+[![Part 2 position, velocity, attitude, rotor inputs, thrust-budget metric and controller computation time](docs/images/part2-optimization-outputs.png)](docs/images/part2-optimization-outputs.png)
+
+Select any image to view it at full resolution.
+
+</details>
+
 ## Controllers
 
 The Model Predictive Control Toolbox and Optimization Toolbox approaches are intended to be equivalent implementations of the same nonlinear MPC problem. Both predict the quadrotor's motion, optimize a future sequence of rotor inputs, apply the first input, and repeat at the next sample. The difference is how the problem is implemented in MATLAB:
@@ -191,6 +212,7 @@ Start with `runCoursework.m` to run a quadrotor simulation, or the controller fi
 │   └── docs/                                      # Lab handout and crane model derivation
 ├── docs/
 │   ├── CW_description.mlx                         # Quadrotor assignment brief
+│   ├── images/                                    # Part 2 trajectory and system response figures
 │   └── reports/
 │       ├── part1.pdf                              # Prediction, constraints, and implementation choices
 │       └── part2.pdf                              # Estimation, obstacle avoidance, and computation time
