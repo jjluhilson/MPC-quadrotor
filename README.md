@@ -6,7 +6,7 @@ The coursework also included **physical deployment on a small-scale gantry crane
 
 The controller must keep four normalized rotor inputs in `[0, 1]`, respect an integrated thrust budget above hover, reach the target cube by `Tt`, and remain there for `Te`. It receives 12 measured states describing position, orientation, linear velocity, and angular velocity. The coordinate convention uses **negative z for height above the ground**.
 
-The [Part 1 report](docs/reports/part1.pdf) and [Part 2 report](docs/reports/part2.pdf) discuss Euler and RK4 prediction methods alongside the MPC formulations and implementation choices. Part 1 covers nominal flight with box and thrust limits. Part 2 extends the formulation to obstacle avoidance and uncertain plant parameters, including more complex constraints, online parameter estimation, and the resulting optimization requirements. The assignment brief is in [CW_description.mlx](docs/CW_description.mlx).
+The [Part 1 report](docs/reports/part1.pdf) and [Part 2 report](docs/reports/part2.pdf) discuss Euler and RK4 prediction methods alongside the MPC formulations and implementation choices. Part 1 covers nominal flight with box and thrust limits. Part 2 extends the formulation to obstacle avoidance and uncertain plant parameters. The assignment brief is in [CW_description](docs/CW_description.pdf).
 
 ## Controllers
 
@@ -15,37 +15,69 @@ The Model Predictive Control Toolbox and Optimization Toolbox approaches are int
 - **MPC Toolbox:** define the prediction model, cost, and constraints through `nlmpc` callbacks, then calculate each move with `nlmpcmove`.
 - **Optimization Toolbox:** assemble the input sequence, state predictions, cost, and constraints explicitly, then solve with `fmincon`.
 
-The implementations differ in constraint handling, prediction methods, and tuning, as detailed below. They therefore do not all solve identical numerical problems in their current form.
+Both approaches support the same MPC formulation. The implementations differ in constraint handling, prediction methods, and tuning, so their results reflect these design choices as well as the toolbox interfaces. More details on this are available in the reports.
 
 | Part | MPC implementation | Main features |
 | --- | --- | --- |
 | 1 | [MPC Toolbox](controllers/part1/mpc_toolbox.m) | RK4 predictions; hard box and thrust constraints. |
-| 1 | [Optimization Toolbox: Euler](controllers/part1/optimization_toolbox.m) | Rotor-input bounds active; box and thrust inequalities disabled. |
-| 1 | [Optimization Toolbox: RK4](controllers/part1/optimization_toolbox_fixed.m) | Hard box and thrust constraints; warm starts. |
-| 2 | [MPC Toolbox](controllers/part2/mpc_toolbox.m) | Parameter estimation; soft box, obstacle, and thrust constraints. |
-| 2 | [Optimization Toolbox](controllers/part2/optimization_toolbox.m) | Bounded parameter estimation; hard box constraints; obstacle and thrust penalties. |
+| 1 | [Optimization Toolbox: submitted (Euler)](controllers/part1/optimization_toolbox.m) | Rotor-input bounds active; box and thrust inequalities disabled. |
+| 1 | [Optimization Toolbox: follow-up (RK4)](controllers/part1/optimization_toolbox_fixed.m) | Hard box and thrust constraints; warm starts. |
+| 2 | [MPC Toolbox](controllers/part2/mpc_toolbox.m) | Parameter estimation; soft box, obstacle, and thrust penalties. |
+| 2 | [Optimization Toolbox](controllers/part2/optimization_toolbox.m) | Bounded parameter estimation; soft box, obstacle, and thrust penalties, plus hard outer box limits. |
 
-Each controller file contains `mySetup(shape)`, `myMPController(param, y)`, and its helper functions. `runCoursework` extracts these into a separate directory for each simulation.
+Each controller file contains two entry functions and their helpers:
+
+- `param = mySetup(shape)` runs once before the simulation. The `shape` struct describes the course geometry, start and target points, target tolerance, timing requirements, and thrust budget. It returns `param`, a struct containing the controller settings, model parameters, and course information.
+- `u = myMPController(param, y)` runs at each control sample. It receives the setup information in `param` and the 12 measured states in `y`: position, orientation, linear velocity, and angular velocity. It returns `u`, a four-element vector of normalized rotor inputs in `[0, 1]`.
+
+`runCoursework` extracts these functions into a separate directory for each simulation.
 
 ## Control approach
 
-Part 1 uses the nominal dynamics in `Core/Model/QuadrotorStateFcnBase.m`. Part 2 includes parameterized dynamics and estimates eight physical parameters from the complete input/state history. The hover input is `m*g/(4*k*omegaMax2)` per rotor (approximately 0.4730 nominally).
+Part 1 uses nominal quadrotor dynamics. Part 2 accounts for uncertain plant parameters (with a per-parameter max deviation of to 10% from nominal) by estimating eight physical parameters from the complete input/state history. The hover input is `m*g/(4*k*omegaMax2)` per rotor ( $\sim$ 0.4730 nominally).
 
 ### Part 1: prediction and constraint handling
 
-The [Part 1 report, Sections VI–VII](docs/reports/part1.pdf), explains the practical differences from the intended formulation. Enabling the Optimization Toolbox implementation's box and thrust inequalities caused it to fail, so they were left inactive. The code defines these constraints but does not pass them to `fmincon`; only the rotor-input bounds are enforced. With those inequalities inactive, RK4 reached the goal faster but produced more constraint violations than Euler, so this version retained Euler predictions. It also starts each solve from hover inputs because reusing the previous solution had hurt performance during development.
+`optimization_toolbox.m` was the Part 1 submission. Its box and thrust inequalities were disabled because they broke the implementation. Without them, RK4 produced more constraint violations than Euler, so the submission used Euler predictions ([Part 1 report, Section VI](docs/reports/part1.pdf)).
 
-The MPC Toolbox implementation uses RK4 with active hard box and thrust constraints. The separate `optimization-fixed` variant also enables those nonlinear constraints and uses RK4, together with a shifted previous solution as the initial guess. Its prediction horizon is longer, as listed in the simulation settings below.
+`optimization_toolbox_fixed.m` was completed after the Part 1 submission, before starting Part 2. It corrected the inequality constraints and restored RK4, with hard box and thrust limits.
 
-### Part 2: estimation, soft constraints, and warm starts
+The MPC Toolbox implementation uses RK4 with active hard box and thrust constraints.
 
-The [Part 2 report, Sections II–VII](docs/reports/part2.pdf), develops the shared MPC design using RK4 predictions, full information parameter estimation, and penalties for constraint violations. Both implementations warm start subsequent solves from the previous solution. The report describes shifting the input sequence by one step and repeating the final input; the MPC Toolbox interface also takes a predicted state trajectory, whereas the direct optimization code recomputes states from the candidate inputs.
+### Part 2: nonlinear MPC formulation
 
-The tracking objective sums the squared 2-norms of quadratic state-error and terminal-error contributions.
+Both Part 2 implementations share a nonlinear MPC formulation combining RK4 prediction, online parameter estimation, and constraint penalties. The common formulation is summarized below; differences in the active terms and solver configuration are noted afterward.
 
-The report combines soft constraint penalties with hard box boundaries. The Optimization Toolbox code implements this using SQP control optimization and bounds its parameter estimates to 90–110% of their nominal values. The MPC Toolbox code leaves the hard box callback disabled and uses unbounded `fminsearch` for estimation. Prediction horizons and penalty tuning also differ between the two implementations.
+At each sample, the decision variable $U=[u_0,\ldots,u_{N-1}]$ contains the future four-rotor input vectors. For a prediction horizon of $N$ steps and sampling period $T_s$, the controller solves
 
-The Optimization Toolbox controller additionally checks a finer initial trajectory and penalizes leaving the target after arrival. Soft penalties do not guarantee obstacle avoidance or target residence. Section VII of the Part 2 report compares hard and soft constraint formulations, reporting total computation times of 740 s and 23 s respectively.
+$$
+\begin{aligned}
+U^\star = \arg\min_U \quad&
+J_{\mathrm{state}}+J_{\mathrm{soft}}+J_{\mathrm{initial}}+J_{\mathrm{hold}}\\
+\text{subject to}\quad&
+x_0=y,\qquad
+x_{i+1}=F_{\mathrm{RK4}}(x_i,u_i;\hat{\vartheta},T_s),\\
+&0\le u_i\le1,\qquad c_{\mathrm{box}}(x_{i+1})\le0,
+\quad i=0,\ldots,N-1.
+\end{aligned}
+$$
+
+Here $x_i\in\mathbb R^{12}$ is a predicted state, $y$ is the current measured state, $\hat{\vartheta}$ contains the estimated physical parameters, and $c_{\mathrm{box}}\le0$ describes the outer box boundaries. The prediction map $F_{\mathrm{RK4}}$ advances the state by one sampling period using RK4 ([Part 1 report, Section II](docs/reports/part1.pdf)).
+
+The four cost components are described in [Part 2, Section IV](docs/reports/part2.pdf):
+
+- **State tracking:** quadratic state-error and terminal-error contributions are aggregated using squared 2-norms, with greater terminal emphasis on position and velocity.
+- **Soft constraints:** weighted penalties apply to positive violations of tightened box, height, elliptical obstacle, and integrated thrust limits. The thrust budget accounts for recorded and predicted input deviations from hover; obstacle constraints allow travel around or above each cylinder.
+- **Initial trajectory checks:** RK4 predictions at a finer time resolution near the start of the horizon check for constraint violations between the regular prediction points. Penalties on these intermediate violations, together with the tightening margins, reduce collision risk.
+- **Target holding:** an additional position-error penalty is activated when the measured position is inside the target cube, encouraging continued residence.
+
+Both implementations use soft penalties for box, height, obstacle, and thrust violations, alongside hard rotor-input bounds. The Optimization Toolbox implementation additionally enforces the outer box boundaries as hard constraints. The detailed spatial constraints, tightening bounds, and thrust-budget formulation are given in [Part 2, Section III](docs/reports/part2.pdf).
+
+Full information parameter estimation fits RK4 predictions to the complete measured input/state history. Estimates are normalized and held fixed during each control optimization ([Part 2 report, Section VI](docs/reports/part2.pdf)). The Optimization Toolbox version bounds them within the prescribed uncertainty range; the MPC Toolbox version has no explicit parameter bounds.
+
+Both implementations apply only the first optimized input vector and warm start the next solve from the previous solution. The input sequence is shifted by one step, repeating its final input to maintain the horizon length ([Part 2 report, Section VII](docs/reports/part2.pdf)).
+
+The Optimization Toolbox implementation uses the SQP algorithm in `fmincon`. The implementations use different prediction horizons and constraint-tightening margins. The MPC Toolbox version retains ellipse checks at a finer time resolution, but omits the corresponding box/height penalties and the target-holding term.
 
 ## Requirements
 
@@ -90,7 +122,7 @@ Course geometry is defined in [Core/defaultCourse.m](Core/defaultCourse.m). Samp
 | MPC Toolbox horizon (steps) | 10 | 7 |
 | Optimization Toolbox horizon (steps) | 10 (Euler); 20 (RK4) | 15 |
 
-Part 1 uses nominal plant parameters. Part 2 applies repeatable plant parameter perturbations within **±5%**, while the controllers start with nominal values. The assignment permits ±10% uncertainty.
+Part 1 uses nominal plant parameters. Part 2 applies plant parameter perturbations within **10%** of the nominal values, with the controllers starting their estimates with the nominal values.
 
 ### Part 2 ellipse sets
 
@@ -126,6 +158,7 @@ Course completion was assessed separately by the coursework's automated pass/fai
 ## Known limitations
 
 - **Part 2 MPC controller:** gravity is inserted twice in the soft-constraint parameter vector, causing an incorrect hover-thrust penalty calculation.
+- **Part 2 tracking cost:** an unintended norm mismatch makes the MPC Toolbox version use a squared Frobenius norm for its quadratic error matrix, while the Optimization Toolbox version uses a squared spectral norm. This may alter the relative weighting of tracking errors, while retaining the same overall MPC formulation.
 - **Target timing:** arrival by `Tt` and residence at the target for `Te` are not explicitly enforced as hard constraints. The [Part 1 report, Section VI](docs/reports/part1.pdf), identifies enforcing the arrival deadline as a future improvement.
 - **Solver checks:** the controllers apply the returned control input without explicitly checking whether the optimization succeeded.
 
@@ -139,11 +172,11 @@ Start with `runCoursework.m` to run a quadrotor simulation, or the controller fi
 ├── controllers/                                   # Quadrotor nonlinear MPC implementations
 │   ├── part1/                                     # Nominal model with box and thrust limits
 │   │   ├── mpc_toolbox.m                          # nlmpc; RK4 predictions and hard constraints
-│   │   ├── optimization_toolbox.m                 # fmincon; Euler predictions, input bounds only
-│   │   └── optimization_toolbox_fixed.m           # fmincon; RK4 predictions and hard constraints
+│   │   ├── optimization_toolbox.m                 # Submitted: Euler predictions, input bounds only
+│   │   └── optimization_toolbox_fixed.m           # Follow-up: RK4 predictions and hard constraints
 │   └── part2/                                     # Obstacles and online parameter estimation
 │       ├── mpc_toolbox.m                          # nlmpc; estimation and soft constraints
-│       └── optimization_toolbox.m                 # fmincon; bounded estimation and hard box bounds
+│       └── optimization_toolbox.m                 # fmincon; bounded estimation, soft penalties and hard box limits
 ├── Core/                                          # Shared quadrotor simulation support
 │   ├── defaultCourse.m                            # Course geometry, obstacles, targets, and limits
 │   ├── Model/                                     # Dynamics, parameters, and symbolic derivation
