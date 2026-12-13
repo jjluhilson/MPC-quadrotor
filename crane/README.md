@@ -2,6 +2,8 @@
 
 This part of the predictive control coursework was physically deployed on a **small-scale laboratory gantry crane carrying a suspended metal ball**. The crane moved along two horizontal axes, with the ball acting as a pendulum. Moving quickly could excite payload swing, so the controller had to balance positioning speed, swing suppression, and actuator effort.
 
+The deployment code was supplied for the lab. I hand-tuned the controller settings during an interactive session on the physical crane.
+
 ## Task
 
 The [lab assessment](docs/lab-handout.pdf) required the crane to:
@@ -68,6 +70,6 @@ Here $\rho \ge 0$ is the penalty parameter and $S$ is positive semidefinite. Thi
 
 ## Outcome
 
-The work combined linear predictive-controller design with deployment on the physical crane. Both unconstrained and constrained deployment configurations are retained, alongside the supporting model derivation and virtual lab.
+The work combined practical tuning of supplied predictive controllers with deployment on the physical crane. Both unconstrained and constrained deployment configurations are retained, alongside the supporting model derivation and virtual lab.
 
 Measured hardware trajectories, settling times, and peak swing angles were not saved in this repository. The assessment criteria above are therefore stated as targets, rather than claimed experimental results.
