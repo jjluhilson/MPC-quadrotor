@@ -35,22 +35,6 @@ p2opt = runCoursework(2, 'optimization', 'EllipseSet', 'five');
 
 White lines mark the rectangular flight region; red volumes are the elliptical keep-out regions; the blue dotted line is the quadrotor trajectory. The top-down view shows the route between obstacles, while the side view shows the change in height.
 
-TODO: Saved trajectories to C:\Users\jjluh\Documents\Uni\Y4\MPC\Predictive Control 2025 Students - Backup\results\part2-optimization\tpdde94ae8_c74d_4c69_9a38_d14ffe77a135\results.mat
- Simulated time: 6.020000
- Settling time requirement (Tt): 5s
- Time taken for the state to get settled at target: 1.46s
- Nondimensional thrust away from hover used by Tt+Te: 0.0163141
- Thrust constraint: 0.2
- 
- Total violations: 0
- Box lateral violations: 
- Box heights violations: 
- Ellipse violations: 
- Inputs violated: 
-  (information only) Total computational time(s): 35.7736s
-  (information only) Setup time(s): 0.0040688s
-  (information only) MPC function time(s): 35.7695s
-
 <details>
 <summary>Full system response and controller outputs</summary>
 
